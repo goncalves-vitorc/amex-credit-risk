@@ -43,3 +43,15 @@ All notable changes, experimental decisions, metric baselines, and schema update
 
 ### Decisions
 - Official Kaggle `test_data` (Apr 2018–Oct 2019) has no public labels; all local temporal validation uses `S_2` observation cutoffs evaluated strictly on disjoint `customer_ID` holdouts.
+
+## [Step 4] - 2026-12-21 (`exp/step-4-baseline-shap`)
+### Added
+- Customer-level baseline feature engineering (`last`, `mean`, `std`, `min`, `max` for numericals; `last`, `nunique` for categoricals; `n_statements`) in `src/features.py` (908 features total).
+- 5-fold `StratifiedGroupKFold` LightGBM training and OOF TreeSHAP (`pred_contrib=True`) in `src/train.py`.
+- Notebook `notebooks/02_baseline_shap.ipynb` exporting `outputs/baseline/shap_importance.csv`, `top200_features.json`, and `01_shap_top25_percentiles.png`.
+
+### Baseline Metrics (50k sample, 908 features, 5-fold OOF)
+- **`amex_metric`:** `0.77510` (`normalized_gini = 0.91462`, `default_rate_4pct = 0.63559`)
+- **`roc_auc`:** `0.95731`
+- **Overfitting note:** Mean `train_amex` (`~0.941`) vs `val_amex` (`~0.778`) confirms room for regularization in Step 8 Optuna tuning.
+- **SHAP findings:** `P_2__last` (`mean=0.979`) dominates globally, followed by `B_1__last`, `P_2__min`, `P_2__mean`, `D_39__last`. Niche-signal features (`D_42__mean` with `p90/mean = 3.23x`, `D_64__last` `2.83x`, `S_16__mean` `2.71x`) show strong localized impact for specific customer segments.
