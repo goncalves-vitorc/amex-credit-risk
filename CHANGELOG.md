@@ -65,3 +65,14 @@ All notable changes, experimental decisions, metric baselines, and schema update
 - **Validation ROC-AUC** improves monotonically up to 40k (`0.94678` at 1k → `0.95623` at 10k → `0.95885` at 40k), beating the 908-feature baseline (`0.95731`).
 - **Validation Amex Metric** rises steeply up to 20k (`0.73370` at 1k → `0.78000` at 20k) and plateaus around `0.7775–0.7800` at 20k–40k.
 - **Train–Val gap** narrows steadily as sample size increases (`0.265 → 0.189` on Amex; `0.053 → 0.036` on AUC), confirming both that 50k is a solid local sample size and that full 459k data on Kaggle will benefit the final model.
+
+## [Step 6] - 2026-12-21 (`exp/step-6-temporal-validation`)
+### Added
+- Notebook `notebooks/04_temporal_validation.ipynb` evaluating Forward (13 windows), Backward (13 windows), and Rolling 2-month (12 windows) schemes across disjoint `32k` Train / `8k` Test / `10k` Simulated OOT customer splits.
+- Exported `outputs/temporal_val/temporal_validation_results.csv` and `01_temporal_validation_curves.png`.
+
+### Findings (Checkpoint 4 Decision)
+- **Forward:** `test_amex` climbs monotonically from `0.62959` (`2017-03`) to `0.77885` (`2017-03..2018-03`), and `test_auc` from `0.91546` to `0.95960`.
+- **Backward:** Expanding backward from `2018-03` improves `test_amex` from `0.77298` (1m) to `0.78640` (12m, `2017-04..2018-03`) and `0.77885` (13m), with `test_auc` reaching `0.95967`.
+- **Rolling 2-month:** `test_amex` climbs smoothly from `0.62934` to `0.76658` and `oot_amex` (`2018-03`) from `0.71951` to `0.76609`.
+- **Decision:** Keep **all 13 months (`2017-03..2018-03`)** for customer-level feature engineering in Step 7, adding recency/trend features (e.g., last 3m vs full 13m) rather than dropping early months.
