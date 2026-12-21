@@ -55,3 +55,13 @@ All notable changes, experimental decisions, metric baselines, and schema update
 - **`roc_auc`:** `0.95731`
 - **Overfitting note:** Mean `train_amex` (`~0.941`) vs `val_amex` (`~0.778`) confirms room for regularization in Step 8 Optuna tuning.
 - **SHAP findings:** `P_2__last` (`mean=0.979`) dominates globally, followed by `B_1__last`, `P_2__min`, `P_2__mean`, `D_39__last`. Niche-signal features (`D_42__mean` with `p90/mean = 3.23x`, `D_64__last` `2.83x`, `S_16__mean` `2.71x`) show strong localized impact for specific customer segments.
+
+## [Step 5] - 2026-12-21 (`exp/step-5-sample-size`)
+### Added
+- Notebook `notebooks/03_sample_size.ipynb` evaluating Top 200 SHAP features across `n_train` in `[1k, 2.5k, 5k, 10k, 20k, 30k, 40k]` (3 seeds each) on a fixed 10k disjoint validation holdout.
+- Exported `outputs/sample_size/sample_size_curve.csv` and `01_sample_size_learning_curve.png`.
+
+### Findings
+- **Validation ROC-AUC** improves monotonically up to 40k (`0.94678` at 1k → `0.95623` at 10k → `0.95885` at 40k), beating the 908-feature baseline (`0.95731`).
+- **Validation Amex Metric** rises steeply up to 20k (`0.73370` at 1k → `0.78000` at 20k) and plateaus around `0.7775–0.7800` at 20k–40k.
+- **Train–Val gap** narrows steadily as sample size increases (`0.265 → 0.189` on Amex; `0.053 → 0.036` on AUC), confirming both that 50k is a solid local sample size and that full 459k data on Kaggle will benefit the final model.
