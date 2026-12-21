@@ -1,0 +1,11 @@
+# Dados locais (Parquet / CSV)
+data/
+
+# Ambiente virtual e cache Python
+.venv/
+__pycache__/
+*.py[cod]
+
+# Jupyter e macOS
+.ipynb_checkpoints/
+.DS_Store
