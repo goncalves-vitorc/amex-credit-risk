@@ -35,3 +35,11 @@ All notable changes, experimental decisions, metric baselines, and schema update
 - **Strongest latest-statement univariate predictors:** `P_2` (`IV=3.67`, `KS=0.69`), `D_48` (`IV=2.38`, `KS=0.61`), `B_18` (`IV=2.07`, `KS=0.60`), `B_7` (`IV=2.07`, `KS=0.58`), `D_61` (`IV=2.06`, `KS=0.56`), `B_23` (`IV=2.03`, `KS=0.57`).
 - **Temporal separation (`S_2`):** `Target=0` and `Target=1` show clear, persistent separation across all 13 months (`2017-03` to `2018-03`), with `Target=1` deteriorating further (e.g., `P_2` trending down, `D_48` / `B_7` / `B_23` trending up) as `2018-03` approaches.
 - **`n_statements` signal:** Customers with all 13 statements have a `23.28%` default rate, compared to `30%–48%` for customers with 1–12 statements.
+
+## [Step 3] - 2026-12-21 (`exp/step-3-oot-design`)
+### Added
+- Temporal window builders (`build_forward_cutoffs`, `build_backward_cutoffs`, `build_rolling_windows`) and disjoint `make_customer_holdout_split` in `src/validation.py`.
+- Unit tests in `tests/test_validation.py`.
+
+### Decisions
+- Official Kaggle `test_data` (Apr 2018–Oct 2019) has no public labels; all local temporal validation uses `S_2` observation cutoffs evaluated strictly on disjoint `customer_ID` holdouts.
