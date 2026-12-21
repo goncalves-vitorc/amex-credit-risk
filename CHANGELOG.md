@@ -24,3 +24,14 @@ All notable changes, experimental decisions, metric baselines, and schema update
 - **Temporal span (`S_2`):** `2017-03-01` to `2018-03-31` (13 monthly statements).
 - **Last statement month (`last_ym`):** 100% of sampled customers (50,000 / 50,000) have their latest statement in `2018-03`. Therefore, Step 6 temporal validation (forward/backward/rolling) will use `S_2` observation cutoffs evaluated on disjoint `customer_ID` splits rather than `last_s2` cohorts.
 - **Statement counts (`n_statements`):** 42,106 customers (84.2%) have 13 statements; 7,894 (15.8%) have 1–12 statements (`n_statements` will be included as a feature).
+
+## [Step 2] - 2026-12-21 (`exp/step-2-eda`)
+### Added
+- EDA helper module `src/eda.py` (`compute_missing_profile`, `compute_bivariate_ranking`, `compute_temporal_stats`).
+- Notebook `notebooks/01_eda.ipynb` generating 5 diagnostic charts and summary tables in `outputs/eda/`.
+
+### Findings
+- **Feature families (188 total):** `D` (96 features, 11.97% mean missing), `B` (40 features, 8.74% mean missing), `R` (28 features, 0.08% mean missing), `S` (21 features, 5.53% mean missing), `P` (3 features, 2.11% mean missing).
+- **Strongest latest-statement univariate predictors:** `P_2` (`IV=3.67`, `KS=0.69`), `D_48` (`IV=2.38`, `KS=0.61`), `B_18` (`IV=2.07`, `KS=0.60`), `B_7` (`IV=2.07`, `KS=0.58`), `D_61` (`IV=2.06`, `KS=0.56`), `B_23` (`IV=2.03`, `KS=0.57`).
+- **Temporal separation (`S_2`):** `Target=0` and `Target=1` show clear, persistent separation across all 13 months (`2017-03` to `2018-03`), with `Target=1` deteriorating further (e.g., `P_2` trending down, `D_48` / `B_7` / `B_23` trending up) as `2018-03` approaches.
+- **`n_statements` signal:** Customers with all 13 statements have a `23.28%` default rate, compared to `30%–48%` for customers with 1–12 statements.
