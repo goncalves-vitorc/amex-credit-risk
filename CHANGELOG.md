@@ -126,3 +126,13 @@ All notable changes, experimental decisions, metric baselines, and schema update
 - `src/nn_data.py`: `TabularDataset` and `make_dataloader` for continuous + categorical PyTorch tensors.
 - `src/nn_model.py`: `TabularMLP` (BatchNorm, SiLU, Dropout, entity embeddings) and `set_nn_seed`.
 - `tests/test_nn.py`: unit tests verifying dataset shapes and MLP forward pass.
+
+## [NN Step 1] - 2026-12-22 (`exp/nn-step-1-preproc`)
+### Added
+- `src/nn_preproc.py`: fold-safe `TabularPreprocessor` (median imputation, `is_missing` flags, `[0.5%, 99.5%]` clipping, `zscore` or `quantile` scaling, train-only categorical vocabularies with `0=UNK`) and `compute_mutual_information`.
+- `tests/test_nn_preproc.py`: anti-leakage unit test verifying train statistics are unaffected by extreme validation values/unseen categories (`7 passed`).
+- `experiments/neural_network/01_preproc_mi_diagnostic.py`: skewness, missingness, and MI diagnostic exporting `outputs/nn/mi_ranking.csv`.
+
+### Decisions (Data-Gated Resolution)
+- **Scaling:** `QuantileTransformer(output_distribution="normal")` selected over plain `zscore` due to heavy-tailed ratios (`|skew|` median `2.40`, `p90 = 34.88`, `max = 184.32`).
+- **Missingness:** Keep `add_missing_flags=True` (`87/112` numeric features contain `NaN/Inf`, expanding numeric inputs to `199` + `10` categorical embeddings).
