@@ -136,3 +136,12 @@ All notable changes, experimental decisions, metric baselines, and schema update
 ### Decisions (Data-Gated Resolution)
 - **Scaling:** `QuantileTransformer(output_distribution="normal")` selected over plain `zscore` due to heavy-tailed ratios (`|skew|` median `2.40`, `p90 = 34.88`, `max = 184.32`).
 - **Missingness:** Keep `add_missing_flags=True` (`87/112` numeric features contain `NaN/Inf`, expanding numeric inputs to `199` + `10` categorical embeddings).
+
+## [NN Step 2] - 2026-12-22 (`exp/nn-step-2-mlp-a`)
+### Added
+- `src/nn_train.py`: 5-fold `StratifiedGroupKFold` PyTorch training loop with fold-safe `TabularPreprocessor`, `AdamW`, `ReduceLROnPlateau`, and early stopping.
+- `experiments/neural_network/02_mlp_baseline_v4.py`: MLP baseline on v4 122-feature pool (50k sample, 1 seed, no Optuna), saving `outputs/nn/mlp_a_oof.npz`, `mlp_a_fold_metrics.csv`, and `01_mlp_a_training_curves.png`.
+
+### Results & Decision Trigger Check
+- **MLP Pool (a) 5-Fold OOF:** `amex_metric = 0.77120` (`gini = 0.91129`, `d4 = 0.63111`) | `roc_auc = 0.95564` | `mean_train_amex = 0.78954` | **Train–OOF gap = `0.01834`**.
+- **Trigger check vs LightGBM v4 (`0.77570`):** Difference is `-0.00450` (well within the `0.01` threshold) — **PASS**, proceeding to Step 3 (larger pool comparison).
