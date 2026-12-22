@@ -76,3 +76,14 @@ All notable changes, experimental decisions, metric baselines, and schema update
 - **Backward:** Expanding backward from `2018-03` improves `test_amex` from `0.77298` (1m) to `0.78640` (12m, `2017-04..2018-03`) and `0.77885` (13m), with `test_auc` reaching `0.95967`.
 - **Rolling 2-month:** `test_amex` climbs smoothly from `0.62934` to `0.76658` and `oot_amex` (`2018-03`) from `0.71951` to `0.76609`.
 - **Decision:** Keep **all 13 months (`2017-03..2018-03`)** for customer-level feature engineering in Step 7, adding recency/trend features (e.g., last 3m vs full 13m) rather than dropping early months.
+
+## [Step 7] - 2026-12-21 (`exp/step-7-feature-engineering`)
+### Added
+- `build_temporal_trend_features` (`last_minus_mean`, `last_minus_first`, `last3_mean`, `last_minus_last3`, `growth_last_prev`, `growth_last_mean`, `slope`) and `build_interaction_features` (pairwise diff, product, safe ratio) in `src/features.py`.
+- Notebook `notebooks/05_feature_engineering.ipynb` exporting `outputs/fe/fe_config.json`, `fe_comparison.csv`, `shap_fe_importance.csv`, and `01_fe_comparison_and_shap.png`.
+
+### Findings (5-fold OOF on 50k sample)
+- **V0 (Baseline Top 200, 200 cols):** `oof_amex = 0.77591` | `oof_auc = 0.95784`
+- **V1 (+ Trends & Growth on Top 60, 620 cols):** `oof_amex = 0.77696` | `oof_auc = 0.95766`
+- **V2 (+ Pairwise Interactions on Top 15 `__last`, 935 cols):** `oof_amex = 0.77722` | `oof_auc = 0.95791`
+- **Top Engineered Signals:** Cross-domain `P_2` vs `B_*`/`R_1` interactions (`ix__P_2_minus_B_1`, `ix__P_2_minus_B_7`, `ix__P_2_minus_B_3`, `ix__P_2_mul_B_2`, `ix__P_2_div_B_4`) and temporal features (`D_41__last_minus_first`, `P_2__last3_mean`, `B_4__slope`, `D_44__last_minus_mean`) rose to the top of the OOF SHAP ranking.
