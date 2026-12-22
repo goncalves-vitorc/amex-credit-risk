@@ -173,3 +173,9 @@ All notable changes, experimental decisions, metric baselines, and schema update
 - **Simple Average (50/50):** **`0.78141` Amex (`+0.00453` gain)** | `0.95879` AUC (`D@4%` jumped `0.63775 → 0.64525`)
 - **Weighted Average (Nested CV, `w~0.53`):** `0.77935` Amex | `0.95878` AUC
 - **Logistic Stacking [prob / logit] (Nested CV):** `0.78088` / `0.77937` Amex | `0.95845` / **`0.95883`** AUC (`beta_lgb=0.671, beta_mlp=0.326` on log-odds).
+
+## [NN Step 6] - 2026-12-22 (`exp/nn-step-6-kaggle`)
+### Added
+- `experiments/neural_network/kernel-metadata.json`: Kaggle kernel config `vitorgoncalves/amex-credit-risk-nn-ensemble` with `enable_gpu: true`.
+- `experiments/neural_network/notebook.ipynb`: self-contained Kaggle GPU notebook building Pool (b) + V4 LightGBM features in Polars, running 12-trial Optuna for `TabularMLP` on full 459k data, training 5-fold MLP (3 seeds/fold) + 5-fold LightGBM v4 on identical folds, and exporting `submission_nn.csv`, `submission_ensemble_logreg.csv`, and `submission.csv` (50/50 ensemble).
+- Verified locally with `sample_50k` smoke test (`Pool (b) + V4 LGBM` matrix build passed).
