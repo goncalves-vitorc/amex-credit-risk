@@ -119,3 +119,63 @@ All notable changes, experimental decisions, metric baselines, and schema update
 | v4 | 122 | **0.79392** | **0.78597** | #2827 (Top 57.98%) |
 
 - Gain from v2 to v4: `+0.00594` Private / `+0.00734` Public, `+694` leaderboard positions. Competition median is `0.79617`, top 1 is `0.80203`.
+
+## [NN Step 0] - 2026-12-22 (`exp/nn-step-0-setup`)
+### Added
+- Installed `torch==2.2.2` (`numpy<2`) in dedicated Python 3.12 environment `.venv-nn` for local tabular MLP prototyping.
+- `src/nn_data.py`: `TabularDataset` and `make_dataloader` for continuous + categorical PyTorch tensors.
+- `src/nn_model.py`: `TabularMLP` (BatchNorm, SiLU, Dropout, entity embeddings) and `set_nn_seed`.
+- `tests/test_nn.py`: unit tests verifying dataset shapes and MLP forward pass.
+
+## [NN Step 1] - 2026-12-22 (`exp/nn-step-1-preproc`)
+### Added
+- `src/nn_preproc.py`: fold-safe `TabularPreprocessor` (median imputation, `is_missing` flags, `[0.5%, 99.5%]` clipping, `zscore` or `quantile` scaling, train-only categorical vocabularies with `0=UNK`) and `compute_mutual_information`.
+- `tests/test_nn_preproc.py`: anti-leakage unit test verifying train statistics are unaffected by extreme validation values/unseen categories (`7 passed`).
+- `experiments/neural_network/01_preproc_mi_diagnostic.py`: skewness, missingness, and MI diagnostic exporting `outputs/nn/mi_ranking.csv`.
+
+### Decisions (Data-Gated Resolution)
+- **Scaling:** `QuantileTransformer(output_distribution="normal")` selected over plain `zscore` due to heavy-tailed ratios (`|skew|` median `2.40`, `p90 = 34.88`, `max = 184.32`).
+- **Missingness:** Keep `add_missing_flags=True` (`87/112` numeric features contain `NaN/Inf`, expanding numeric inputs to `199` + `10` categorical embeddings).
+
+## [NN Step 2] - 2026-12-22 (`exp/nn-step-2-mlp-a`)
+### Added
+- `src/nn_train.py`: 5-fold `StratifiedGroupKFold` PyTorch training loop with fold-safe `TabularPreprocessor`, `AdamW`, `ReduceLROnPlateau`, and early stopping.
+- `experiments/neural_network/02_mlp_baseline_v4.py`: MLP baseline on v4 122-feature pool (50k sample, 1 seed, no Optuna), saving `outputs/nn/mlp_a_oof.npz`, `mlp_a_fold_metrics.csv`, and `01_mlp_a_training_curves.png`.
+
+### Results & Decision Trigger Check
+- **MLP Pool (a) 5-Fold OOF:** `amex_metric = 0.77120` (`gini = 0.91129`, `d4 = 0.63111`) | `roc_auc = 0.95564` | `mean_train_amex = 0.78954` | **Train–OOF gap = `0.01834`**.
+- **Trigger check vs LightGBM v4 (`0.77570`):** Difference is `-0.00450` (well within the `0.01` threshold) — **PASS**, proceeding to Step 3 (larger pool comparison).
+
+## [NN Step 3] - 2026-12-22 (`exp/nn-step-3-mlp-b`)
+### Added
+- `experiments/neural_network/03_mlp_pool_b_compare.py`: trained 5-fold `TabularMLP` (`384-192-64`, `dropout=0.30`) on expanded Pool (b) (`965` features: Top 200 baseline + all categoricals + trends/growth + interactions + v3 cross-domain) and compared against Pool (a) and LightGBM v4.
+- Exported `outputs/nn/mlp_b_oof.npz`, `pool_comparison.csv`, and `02_mlp_pool_a_vs_b_vs_lgbm.png`.
+
+### Results (50k 5-Fold OOF)
+- **MLP Pool (a) [122 feat]:** `amex_metric = 0.77120` | `roc_auc = 0.95564` | `gap = 0.01834`
+- **MLP Pool (b) [965 feat]:** `amex_metric = 0.77427` | `roc_auc = 0.95648` | `gap = 0.02041`
+- **LightGBM v4 [122 feat]:** `amex_metric = 0.77570` | `roc_auc = 0.95802` | `gap = 0.11023`
+- **Decision:** Pool (b) improved MLP by `+0.00307` Amex with minimal gap increase (`0.02041`), landing within `-0.00143` of LightGBM v4 before any Optuna tuning. Selected **Pool (b)** for the NN going forward (also comparing both in Step 5 ensemble if useful).
+
+## [NN Step 4] - 2026-12-22 (`exp/nn-step-4-oof`)
+### Added
+- `src/train.py`: optional `folds` parameter in `train_lgbm_cv` to guarantee identical fold assignments across `.venv` and `.venv-nn`.
+- `experiments/neural_network/04_save_lgbm_v4_oof.py`: generated `outputs/nn/lgbm_v4_oof.npz` strictly aligned on `customer_ID`, `folds`, and `target` with `mlp_b_oof.npz` (`LightGBM v4 OOF: amex_metric = 0.77687, roc_auc = 0.95800`).
+
+## [NN Step 5] - 2026-12-22 (`exp/nn-step-5-ensemble`)
+### Added
+- `experiments/neural_network/05_ensemble_analysis.py`: nested-CV ensemble evaluation (simple 50/50 average, weighted average, logistic regression stacking on probabilities and log-odds) and 4-panel visual diagnostic (`outputs/nn/03_ensemble_visual_analysis.png`).
+
+### Results (50k 5-Fold Aligned OOF)
+- **Correlation:** Pearson `0.97708`, Spearman `0.94754`.
+- **LightGBM v4 (alone):** `0.77688` Amex | `0.95800` AUC
+- **MLP Pool (b) (alone):** `0.77427` Amex | `0.95648` AUC
+- **Simple Average (50/50):** **`0.78141` Amex (`+0.00453` gain)** | `0.95879` AUC (`D@4%` jumped `0.63775 → 0.64525`)
+- **Weighted Average (Nested CV, `w~0.53`):** `0.77935` Amex | `0.95878` AUC
+- **Logistic Stacking [prob / logit] (Nested CV):** `0.78088` / `0.77937` Amex | `0.95845` / **`0.95883`** AUC (`beta_lgb=0.671, beta_mlp=0.326` on log-odds).
+
+## [NN Step 6] - 2026-12-22 (`exp/nn-step-6-kaggle`)
+### Added
+- `experiments/neural_network/kernel-metadata.json`: Kaggle kernel config `vitorgoncalves/amex-credit-risk-nn-ensemble` with `enable_gpu: true`.
+- `experiments/neural_network/notebook.ipynb`: self-contained Kaggle GPU notebook building Pool (b) + V4 LightGBM features in Polars, running 12-trial Optuna for `TabularMLP` on full 459k data, training 5-fold MLP (3 seeds/fold) + 5-fold LightGBM v4 on identical folds, and exporting `submission_nn.csv`, `submission_ensemble_logreg.csv`, and `submission.csv` (50/50 ensemble).
+- Verified locally with `sample_50k` smoke test (`Pool (b) + V4 LGBM` matrix build passed).

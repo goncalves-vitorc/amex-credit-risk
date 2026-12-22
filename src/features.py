@@ -116,3 +116,42 @@ def build_interaction_features(
             )
 
     return feat_df.with_columns(exprs)
+
+
+V3_LAG1_COLS = ["P_2", "B_1", "B_3", "B_4", "B_7", "D_39", "D_44", "D_48", "R_1", "S_3"]
+
+
+def add_v3_domain_features(df_raw: pl.DataFrame, feat_df: pl.DataFrame) -> pl.DataFrame:
+    """Add lag-1 diffs (last - prev) and SHAP-guided cross-domain (S/B, P/S, P/D, R/D) features."""
+    eps = 1e-4
+    lag_exprs = [
+        pl.when(pl.len() >= 2)
+        .then(pl.col(c).last() - pl.col(c).tail(2).first())
+        .otherwise(None)
+        .cast(pl.Float32)
+        .alias(f"{c}__last_minus_prev")
+        for c in V3_LAG1_COLS
+    ]
+    lag_df = (
+        df_raw.select(["customer_ID", "S_2", *V3_LAG1_COLS])
+        .sort(["customer_ID", "S_2"])
+        .group_by("customer_ID", maintain_order=True)
+        .agg(lag_exprs)
+    )
+    out = feat_df.join(lag_df, on="customer_ID", how="inner")
+
+    cross_exprs = [
+        (pl.col("S_3__mean") / (pl.col("B_1__last").abs() + eps)).cast(pl.Float32).alias("cx__S3m_div_B1"),
+        (pl.col("S_3__mean") / (pl.col("B_7__last").abs() + eps)).cast(pl.Float32).alias("cx__S3m_div_B7"),
+        (pl.col("S_3__mean") - pl.col("B_4__std")).cast(pl.Float32).alias("cx__S3m_minus_B4std"),
+        (pl.col("P_2__last") - pl.col("S_3__mean")).cast(pl.Float32).alias("cx__P2_minus_S3m"),
+        (pl.col("P_2__mean") / (pl.col("S_3__mean").abs() + eps)).cast(pl.Float32).alias("cx__P2m_div_S3m"),
+        (pl.col("P_2__last3_mean") - pl.col("S_3__last3_mean")).cast(pl.Float32).alias("cx__P2l3_minus_S3l3"),
+        (pl.col("P_2__last") - pl.col("D_45__mean")).cast(pl.Float32).alias("cx__P2_minus_D45m"),
+        (pl.col("P_2__mean") / (pl.col("D_45__mean").abs() + eps)).cast(pl.Float32).alias("cx__P2m_div_D45m"),
+        (pl.col("P_2__last") - pl.col("D_51__mean")).cast(pl.Float32).alias("cx__P2_minus_D51m"),
+        (pl.col("P_2__last") - pl.col("D_50__max")).cast(pl.Float32).alias("cx__P2_minus_D50max"),
+        (pl.col("R_1__last") * pl.col("D_45__mean")).cast(pl.Float32).alias("cx__R1_mul_D45m"),
+        (pl.col("R_1__last") * pl.col("D_39__last3_mean")).cast(pl.Float32).alias("cx__R1_mul_D39l3"),
+    ]
+    return out.with_columns(cross_exprs)
