@@ -161,3 +161,15 @@ All notable changes, experimental decisions, metric baselines, and schema update
 ### Added
 - `src/train.py`: optional `folds` parameter in `train_lgbm_cv` to guarantee identical fold assignments across `.venv` and `.venv-nn`.
 - `experiments/neural_network/04_save_lgbm_v4_oof.py`: generated `outputs/nn/lgbm_v4_oof.npz` strictly aligned on `customer_ID`, `folds`, and `target` with `mlp_b_oof.npz` (`LightGBM v4 OOF: amex_metric = 0.77687, roc_auc = 0.95800`).
+
+## [NN Step 5] - 2026-12-22 (`exp/nn-step-5-ensemble`)
+### Added
+- `experiments/neural_network/05_ensemble_analysis.py`: nested-CV ensemble evaluation (simple 50/50 average, weighted average, logistic regression stacking on probabilities and log-odds) and 4-panel visual diagnostic (`outputs/nn/03_ensemble_visual_analysis.png`).
+
+### Results (50k 5-Fold Aligned OOF)
+- **Correlation:** Pearson `0.97708`, Spearman `0.94754`.
+- **LightGBM v4 (alone):** `0.77688` Amex | `0.95800` AUC
+- **MLP Pool (b) (alone):** `0.77427` Amex | `0.95648` AUC
+- **Simple Average (50/50):** **`0.78141` Amex (`+0.00453` gain)** | `0.95879` AUC (`D@4%` jumped `0.63775 → 0.64525`)
+- **Weighted Average (Nested CV, `w~0.53`):** `0.77935` Amex | `0.95878` AUC
+- **Logistic Stacking [prob / logit] (Nested CV):** `0.78088` / `0.77937` Amex | `0.95845` / **`0.95883`** AUC (`beta_lgb=0.671, beta_mlp=0.326` on log-odds).
