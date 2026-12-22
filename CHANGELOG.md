@@ -1,0 +1,104 @@
+# Changelog
+
+All notable changes, experimental decisions, metric baselines, and schema updates for the **Amex Behaviour Score** project are documented here.
+
+## [Step 0] - 2026-12-21 (`exp/step-0-setup`)
+### Added
+- Project configuration in `src/config.py` supporting both local Mac (16 GB RAM) and Kaggle kernel execution (`vitorgoncalves/amex-credit-risk-baseline`).
+- Official Amex competition metric (`0.5 * (Normalized Gini + Default Rate @ 4%)` with 20x negative-class weight) and ROC-AUC logging in `src/metrics.py`.
+- Customer-grouped cross-validation (`StratifiedGroupKFold` by `customer_ID`) in `src/validation.py`.
+- Unit tests for metrics in `tests/test_metrics.py`.
+- Installed Python data science stack in `.venv` (`polars`, `pyarrow`, `pandas`, `numpy`, `scikit-learn`, `lightgbm`, `shap`, `optuna`, `matplotlib`, `seaborn`, `pytest`).
+
+### Decisions
+- Repository code, comments, notebooks, commits, and changelog are written in English.
+- Training runs without row-level class weights; 20x negative-class weight is applied strictly in `amex_metric`.
+
+## [Step 1] - 2026-12-21 (`exp/step-1-sample`)
+### Added
+- Customer-stratified sampling and `Float64 -> Float32` downcasting pipeline in `src/data.py`.
+- Generated local sample `data/sample_50k.parquet` (144.93 MB) and `data/sample_50k_labels.csv`.
+
+### Findings (Data-Gated Resolution)
+- **Sample size:** 50,000 unique `customer_ID`s, 602,911 rows, 190 columns, `target_rate = 0.25894`.
+- **Temporal span (`S_2`):** `2017-03-01` to `2018-03-31` (13 monthly statements).
+- **Last statement month (`last_ym`):** 100% of sampled customers (50,000 / 50,000) have their latest statement in `2018-03`. Therefore, Step 6 temporal validation (forward/backward/rolling) will use `S_2` observation cutoffs evaluated on disjoint `customer_ID` splits rather than `last_s2` cohorts.
+- **Statement counts (`n_statements`):** 42,106 customers (84.2%) have 13 statements; 7,894 (15.8%) have 1–12 statements (`n_statements` will be included as a feature).
+
+## [Step 2] - 2026-12-21 (`exp/step-2-eda`)
+### Added
+- EDA helper module `src/eda.py` (`compute_missing_profile`, `compute_bivariate_ranking`, `compute_temporal_stats`).
+- Notebook `notebooks/01_eda.ipynb` generating 5 diagnostic charts and summary tables in `outputs/eda/`.
+
+### Findings
+- **Feature families (188 total):** `D` (96 features, 11.97% mean missing), `B` (40 features, 8.74% mean missing), `R` (28 features, 0.08% mean missing), `S` (21 features, 5.53% mean missing), `P` (3 features, 2.11% mean missing).
+- **Strongest latest-statement univariate predictors:** `P_2` (`IV=3.67`, `KS=0.69`), `D_48` (`IV=2.38`, `KS=0.61`), `B_18` (`IV=2.07`, `KS=0.60`), `B_7` (`IV=2.07`, `KS=0.58`), `D_61` (`IV=2.06`, `KS=0.56`), `B_23` (`IV=2.03`, `KS=0.57`).
+- **Temporal separation (`S_2`):** `Target=0` and `Target=1` show clear, persistent separation across all 13 months (`2017-03` to `2018-03`), with `Target=1` deteriorating further (e.g., `P_2` trending down, `D_48` / `B_7` / `B_23` trending up) as `2018-03` approaches.
+- **`n_statements` signal:** Customers with all 13 statements have a `23.28%` default rate, compared to `30%–48%` for customers with 1–12 statements.
+
+## [Step 3] - 2026-12-21 (`exp/step-3-oot-design`)
+### Added
+- Temporal window builders (`build_forward_cutoffs`, `build_backward_cutoffs`, `build_rolling_windows`) and disjoint `make_customer_holdout_split` in `src/validation.py`.
+- Unit tests in `tests/test_validation.py`.
+
+### Decisions
+- Official Kaggle `test_data` (Apr 2018–Oct 2019) has no public labels; all local temporal validation uses `S_2` observation cutoffs evaluated strictly on disjoint `customer_ID` holdouts.
+
+## [Step 4] - 2026-12-21 (`exp/step-4-baseline-shap`)
+### Added
+- Customer-level baseline feature engineering (`last`, `mean`, `std`, `min`, `max` for numericals; `last`, `nunique` for categoricals; `n_statements`) in `src/features.py` (908 features total).
+- 5-fold `StratifiedGroupKFold` LightGBM training and OOF TreeSHAP (`pred_contrib=True`) in `src/train.py`.
+- Notebook `notebooks/02_baseline_shap.ipynb` exporting `outputs/baseline/shap_importance.csv`, `top200_features.json`, and `01_shap_top25_percentiles.png`.
+
+### Baseline Metrics (50k sample, 908 features, 5-fold OOF)
+- **`amex_metric`:** `0.77510` (`normalized_gini = 0.91462`, `default_rate_4pct = 0.63559`)
+- **`roc_auc`:** `0.95731`
+- **Overfitting note:** Mean `train_amex` (`~0.941`) vs `val_amex` (`~0.778`) confirms room for regularization in Step 8 Optuna tuning.
+- **SHAP findings:** `P_2__last` (`mean=0.979`) dominates globally, followed by `B_1__last`, `P_2__min`, `P_2__mean`, `D_39__last`. Niche-signal features (`D_42__mean` with `p90/mean = 3.23x`, `D_64__last` `2.83x`, `S_16__mean` `2.71x`) show strong localized impact for specific customer segments.
+
+## [Step 5] - 2026-12-21 (`exp/step-5-sample-size`)
+### Added
+- Notebook `notebooks/03_sample_size.ipynb` evaluating Top 200 SHAP features across `n_train` in `[1k, 2.5k, 5k, 10k, 20k, 30k, 40k]` (3 seeds each) on a fixed 10k disjoint validation holdout.
+- Exported `outputs/sample_size/sample_size_curve.csv` and `01_sample_size_learning_curve.png`.
+
+### Findings
+- **Validation ROC-AUC** improves monotonically up to 40k (`0.94678` at 1k → `0.95623` at 10k → `0.95885` at 40k), beating the 908-feature baseline (`0.95731`).
+- **Validation Amex Metric** rises steeply up to 20k (`0.73370` at 1k → `0.78000` at 20k) and plateaus around `0.7775–0.7800` at 20k–40k.
+- **Train–Val gap** narrows steadily as sample size increases (`0.265 → 0.189` on Amex; `0.053 → 0.036` on AUC), confirming both that 50k is a solid local sample size and that full 459k data on Kaggle will benefit the final model.
+
+## [Step 6] - 2026-12-21 (`exp/step-6-temporal-validation`)
+### Added
+- Notebook `notebooks/04_temporal_validation.ipynb` evaluating Forward (13 windows), Backward (13 windows), and Rolling 2-month (12 windows) schemes across disjoint `32k` Train / `8k` Test / `10k` Simulated OOT customer splits.
+- Exported `outputs/temporal_val/temporal_validation_results.csv` and `01_temporal_validation_curves.png`.
+
+### Findings (Checkpoint 4 Decision)
+- **Forward:** `test_amex` climbs monotonically from `0.62959` (`2017-03`) to `0.77885` (`2017-03..2018-03`), and `test_auc` from `0.91546` to `0.95960`.
+- **Backward:** Expanding backward from `2018-03` improves `test_amex` from `0.77298` (1m) to `0.78640` (12m, `2017-04..2018-03`) and `0.77885` (13m), with `test_auc` reaching `0.95967`.
+- **Rolling 2-month:** `test_amex` climbs smoothly from `0.62934` to `0.76658` and `oot_amex` (`2018-03`) from `0.71951` to `0.76609`.
+- **Decision:** Keep **all 13 months (`2017-03..2018-03`)** for customer-level feature engineering in Step 7, adding recency/trend features (e.g., last 3m vs full 13m) rather than dropping early months.
+
+## [Step 7] - 2026-12-21 (`exp/step-7-feature-engineering`)
+### Added
+- `build_temporal_trend_features` (`last_minus_mean`, `last_minus_first`, `last3_mean`, `last_minus_last3`, `growth_last_prev`, `growth_last_mean`, `slope`) and `build_interaction_features` (pairwise diff, product, safe ratio) in `src/features.py`.
+- Notebook `notebooks/05_feature_engineering.ipynb` exporting `outputs/fe/fe_config.json`, `fe_comparison.csv`, `shap_fe_importance.csv`, and `01_fe_comparison_and_shap.png`.
+
+### Findings (5-fold OOF on 50k sample)
+- **V0 (Baseline Top 200, 200 cols):** `oof_amex = 0.77591` | `oof_auc = 0.95784`
+- **V1 (+ Trends & Growth on Top 60, 620 cols):** `oof_amex = 0.77696` | `oof_auc = 0.95766`
+- **V2 (+ Pairwise Interactions on Top 15 `__last`, 935 cols):** `oof_amex = 0.77722` | `oof_auc = 0.95791`
+- **Top Engineered Signals:** Cross-domain `P_2` vs `B_*`/`R_1` interactions (`ix__P_2_minus_B_1`, `ix__P_2_minus_B_7`, `ix__P_2_minus_B_3`, `ix__P_2_mul_B_2`, `ix__P_2_div_B_4`) and temporal features (`D_41__last_minus_first`, `P_2__last3_mean`, `B_4__slope`, `D_44__last_minus_mean`) rose to the top of the OOF SHAP ranking.
+
+## [Step 8] - 2026-12-21 (`exp/step-8-final-selection-optuna`)
+### Added
+- `src/selection.py`: `bootstrap_oof_metric` (1,000-iteration customer-level OOF CI), `binary_search_features` (regularized 5-fold CV + local neighborhood check), and `optimize_lgbm_optuna` (`oof_amex - 0.20 * gap` objective with `extra_trees`).
+- Notebook `notebooks/06_final_model.ipynb` exporting `outputs/final/selected_features.json`, `best_params.json`, `binary_search_history.csv`, `optuna_trials.csv`, and `01_selection_and_optuna.png`.
+- Slim Kaggle-ready production notebook `notebook.ipynb`.
+
+### Final Model Results (50k sample, 5-fold OOF)
+- **Full V2 Pool (935 features, regularized):** `amex_metric = 0.77902` | `roc_auc = 0.95806` | Bootstrap `p5` floor = `0.77264`.
+- **Binary Search Selection:** Pruned `935 → 66` features (`93%` reduction) while staying above `p5` (`0.77359`).
+- **Optuna Anti-Overfitting Tuning (`25` trials):** Selected `extra_trees=True`, `max_depth=4`, `num_leaves=21`, `min_child_samples=120`, `lambda_l1=4.78`, `lambda_l2=1.73`.
+- **Final 66-Feature Tuned Model:** `oof_amex = 0.77291` (`gini = 0.91317`, `d4 = 0.63266`) | `oof_auc = 0.95658` | `mean_train_amex = 0.79250` | **Train–OOF gap reduced from `0.197` (Step 7) to `0.01959`**.
+
+### Changed (Repository Structure)
+- Reorganized model prototypes into `experiments/lightgbm/` (`notebooks/`, `notebook.ipynb`, `kernel-metadata.json`) and created `experiments/neural_network/README.md` for the upcoming neural network prototype, keeping shared core modules (`src/`) and unit tests (`tests/`) at the repository root.

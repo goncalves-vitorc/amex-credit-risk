@@ -9,3 +9,5 @@ __pycache__/
 # Jupyter e macOS
 .ipynb_checkpoints/
 .DS_Store
+.pytest_cache/
+outputs/
