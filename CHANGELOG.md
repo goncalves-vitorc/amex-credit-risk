@@ -216,3 +216,9 @@ All notable changes, experimental decisions, metric baselines, and schema update
 - **BiGRU (fold-calibrated, 1 seed):** `0.77358` Amex | `0.95586` AUC
 - **Simple Average (50/50):** `0.77956` Amex | `0.95872` AUC
 - **Logistic Stacking `[logit]` (Nested CV):** **`0.78135` Amex (`+0.00448` gain)** | `0.91807` Gini | **`0.95904` AUC** (`beta_lgb=0.619, beta_gru=1.264`).
+
+## [GRU Step 5] - 2026-12-22 (`exp/gru-step-5-kaggle`)
+### Added
+- `experiments/gru/kernel-metadata.json`: Kaggle GPU kernel config `vitorgoncalves/amex-credit-risk-gru-ensemble` (`enable_gpu: true`).
+- `experiments/gru/notebook.ipynb`: self-contained memory-safe Kaggle GPU notebook using disk-backed `np.memmap` for 13-month sequences, 10-trial Optuna on Fold 0, 5-fold BiGRU (3 seeds/fold) + 5-fold LightGBM v4, chunked `test` inference (`200k` customers/chunk), and Logistic Stacking `[logit]` ensemble exporting `submission_gru.csv`, `submission_ensemble_50_50.csv`, and `submission.csv`.
+- Verified locally with `sample_50k` smoke test (`seq=(50000, 13, 237)` memmap, `lgb=(50000, 122)`, forward pass passed).
