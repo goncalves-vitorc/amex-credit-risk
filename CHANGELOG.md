@@ -145,3 +145,14 @@ All notable changes, experimental decisions, metric baselines, and schema update
 ### Results & Decision Trigger Check
 - **MLP Pool (a) 5-Fold OOF:** `amex_metric = 0.77120` (`gini = 0.91129`, `d4 = 0.63111`) | `roc_auc = 0.95564` | `mean_train_amex = 0.78954` | **Train–OOF gap = `0.01834`**.
 - **Trigger check vs LightGBM v4 (`0.77570`):** Difference is `-0.00450` (well within the `0.01` threshold) — **PASS**, proceeding to Step 3 (larger pool comparison).
+
+## [NN Step 3] - 2026-12-22 (`exp/nn-step-3-mlp-b`)
+### Added
+- `experiments/neural_network/03_mlp_pool_b_compare.py`: trained 5-fold `TabularMLP` (`384-192-64`, `dropout=0.30`) on expanded Pool (b) (`965` features: Top 200 baseline + all categoricals + trends/growth + interactions + v3 cross-domain) and compared against Pool (a) and LightGBM v4.
+- Exported `outputs/nn/mlp_b_oof.npz`, `pool_comparison.csv`, and `02_mlp_pool_a_vs_b_vs_lgbm.png`.
+
+### Results (50k 5-Fold OOF)
+- **MLP Pool (a) [122 feat]:** `amex_metric = 0.77120` | `roc_auc = 0.95564` | `gap = 0.01834`
+- **MLP Pool (b) [965 feat]:** `amex_metric = 0.77427` | `roc_auc = 0.95648` | `gap = 0.02041`
+- **LightGBM v4 [122 feat]:** `amex_metric = 0.77570` | `roc_auc = 0.95802` | `gap = 0.11023`
+- **Decision:** Pool (b) improved MLP by `+0.00307` Amex with minimal gap increase (`0.02041`), landing within `-0.00143` of LightGBM v4 before any Optuna tuning. Selected **Pool (b)** for the NN going forward (also comparing both in Step 5 ensemble if useful).
