@@ -195,3 +195,13 @@ All notable changes, experimental decisions, metric baselines, and schema update
 ### Decisions (Data-Gated Resolution)
 - **Scaling:** `QuantileTransformer(output_distribution="normal")` (`34.09s` per 40k fold) chosen over `zscore` (`13.11s`) due to extreme raw/delta skewness (`|skew|` median `3.25`, `p90 = 50.62`, `max = 482.36`).
 - **Missing flags:** Keep `add_missing_flags=False` to keep 3D tensor RAM lean (`237` channels vs `362`).
+
+## [GRU Step 2] - 2026-12-22 (`exp/gru-step-2-baseline`)
+### Added
+- `src/gru_train.py`: 5-fold `StratifiedGroupKFold` PyTorch training loop for `BiGRUClassifier` with fold-safe `SequencePreprocessor`, `AdamW`, gradient clipping (`1.0`), `ReduceLROnPlateau`, and early stopping.
+- `experiments/gru/02_gru_baseline.py`: 50k baseline BiGRU run (1 seed, aligned to `lgbm_v4_oof.npz` folds), saving `outputs/gru/gru_oof.npz`, `gru_fold_metrics.csv`, and `01_gru_training_curves.png`.
+
+### Results & Calibration Finding
+- **Mean across 5 folds:** `val_amex = 0.77459` (`Fold 0: 0.78096`, `Fold 1: 0.76427`, `Fold 2: 0.76078`, `Fold 3: 0.77897`, `Fold 4: 0.78797`), `mean_train_amex = 0.79195`.
+- **OOF Calibration Note:** Raw pooled OOF (`0.75992`) suffered from probability scale shift across folds stopping at different epochs (`4–7`); per-fold rank normalization recovers **`0.77396` Amex / `0.95647` AUC** (per-fold z-logit: `0.77358`).
+- **Trigger check vs LightGBM v4 (`0.77688`):** Difference is `-0.00292` (well within the `0.01` threshold) — **PASS**.
