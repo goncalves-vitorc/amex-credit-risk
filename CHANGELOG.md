@@ -205,3 +205,14 @@ All notable changes, experimental decisions, metric baselines, and schema update
 - **Mean across 5 folds:** `val_amex = 0.77459` (`Fold 0: 0.78096`, `Fold 1: 0.76427`, `Fold 2: 0.76078`, `Fold 3: 0.77897`, `Fold 4: 0.78797`), `mean_train_amex = 0.79195`.
 - **OOF Calibration Note:** Raw pooled OOF (`0.75992`) suffered from probability scale shift across folds stopping at different epochs (`4–7`); per-fold rank normalization recovers **`0.77396` Amex / `0.95647` AUC** (per-fold z-logit: `0.77358`).
 - **Trigger check vs LightGBM v4 (`0.77688`):** Difference is `-0.00292` (well within the `0.01` threshold) — **PASS**.
+
+## [GRU Step 4] - 2026-12-22 (`exp/gru-step-4-ensemble`)
+### Added
+- `experiments/gru/04_gru_ensemble_analysis.py`: nested-CV ensemble analysis (BiGRU + LightGBM v4) with per-fold logit calibration and 4-panel visual diagnostics (`outputs/gru/02_gru_lgbm_ensemble_visual.png`).
+
+### Results (50k 5-Fold Aligned OOF)
+- **Correlation (LGBM vs Calibrated BiGRU):** Pearson `0.91595`, Spearman `0.95949`.
+- **LightGBM v4 (alone):** `0.77688` Amex | `0.95800` AUC
+- **BiGRU (fold-calibrated, 1 seed):** `0.77358` Amex | `0.95586` AUC
+- **Simple Average (50/50):** `0.77956` Amex | `0.95872` AUC
+- **Logistic Stacking `[logit]` (Nested CV):** **`0.78135` Amex (`+0.00448` gain)** | `0.91807` Gini | **`0.95904` AUC** (`beta_lgb=0.619, beta_gru=1.264`).
