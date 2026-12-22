@@ -40,10 +40,12 @@ def train_lgbm_cv(
     num_boost_round: int = 1500,
     early_stopping_rounds: int = 75,
     compute_shap: bool = False,
+    folds: np.ndarray | None = None,
 ) -> dict[str, Any]:
     """Train LightGBM with StratifiedGroupKFold and optionally compute OOF TreeSHAP."""
     lgb_params = {**DEFAULT_LGB_PARAMS, **(params or {})}
-    folds = make_group_folds(customer_ids, y, n_splits=n_splits, seed=RANDOM_SEED)
+    if folds is None:
+        folds = make_group_folds(customer_ids, y, n_splits=n_splits, seed=RANDOM_SEED)
 
     X_arr = X.to_numpy(dtype=np.float32) if isinstance(X, pd.DataFrame) else np.asarray(X, dtype=np.float32)
     oof_preds = np.zeros(len(y), dtype=np.float64)
