@@ -87,3 +87,15 @@ All notable changes, experimental decisions, metric baselines, and schema update
 - **V1 (+ Trends & Growth on Top 60, 620 cols):** `oof_amex = 0.77696` | `oof_auc = 0.95766`
 - **V2 (+ Pairwise Interactions on Top 15 `__last`, 935 cols):** `oof_amex = 0.77722` | `oof_auc = 0.95791`
 - **Top Engineered Signals:** Cross-domain `P_2` vs `B_*`/`R_1` interactions (`ix__P_2_minus_B_1`, `ix__P_2_minus_B_7`, `ix__P_2_minus_B_3`, `ix__P_2_mul_B_2`, `ix__P_2_div_B_4`) and temporal features (`D_41__last_minus_first`, `P_2__last3_mean`, `B_4__slope`, `D_44__last_minus_mean`) rose to the top of the OOF SHAP ranking.
+
+## [Step 8] - 2026-12-21 (`exp/step-8-final-selection-optuna`)
+### Added
+- `src/selection.py`: `bootstrap_oof_metric` (1,000-iteration customer-level OOF CI), `binary_search_features` (regularized 5-fold CV + local neighborhood check), and `optimize_lgbm_optuna` (`oof_amex - 0.20 * gap` objective with `extra_trees`).
+- Notebook `notebooks/06_final_model.ipynb` exporting `outputs/final/selected_features.json`, `best_params.json`, `binary_search_history.csv`, `optuna_trials.csv`, and `01_selection_and_optuna.png`.
+- Slim Kaggle-ready production notebook `notebook.ipynb`.
+
+### Final Model Results (50k sample, 5-fold OOF)
+- **Full V2 Pool (935 features, regularized):** `amex_metric = 0.77902` | `roc_auc = 0.95806` | Bootstrap `p5` floor = `0.77264`.
+- **Binary Search Selection:** Pruned `935 → 66` features (`93%` reduction) while staying above `p5` (`0.77359`).
+- **Optuna Anti-Overfitting Tuning (`25` trials):** Selected `extra_trees=True`, `max_depth=4`, `num_leaves=21`, `min_child_samples=120`, `lambda_l1=4.78`, `lambda_l2=1.73`.
+- **Final 66-Feature Tuned Model:** `oof_amex = 0.77291` (`gini = 0.91317`, `d4 = 0.63266`) | `oof_auc = 0.95658` | `mean_train_amex = 0.79250` | **Train–OOF gap reduced from `0.197` (Step 7) to `0.01959`**.
