@@ -99,3 +99,6 @@ All notable changes, experimental decisions, metric baselines, and schema update
 - **Binary Search Selection:** Pruned `935 → 66` features (`93%` reduction) while staying above `p5` (`0.77359`).
 - **Optuna Anti-Overfitting Tuning (`25` trials):** Selected `extra_trees=True`, `max_depth=4`, `num_leaves=21`, `min_child_samples=120`, `lambda_l1=4.78`, `lambda_l2=1.73`.
 - **Final 66-Feature Tuned Model:** `oof_amex = 0.77291` (`gini = 0.91317`, `d4 = 0.63266`) | `oof_auc = 0.95658` | `mean_train_amex = 0.79250` | **Train–OOF gap reduced from `0.197` (Step 7) to `0.01959`**.
+
+### Changed (Repository Structure)
+- Reorganized model prototypes into `experiments/lightgbm/` (`notebooks/`, `notebook.ipynb`, `kernel-metadata.json`) and created `experiments/neural_network/README.md` for the upcoming neural network prototype, keeping shared core modules (`src/`) and unit tests (`tests/`) at the repository root.
