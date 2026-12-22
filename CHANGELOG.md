@@ -102,3 +102,9 @@ All notable changes, experimental decisions, metric baselines, and schema update
 
 ### Changed (Repository Structure)
 - Reorganized model prototypes into `experiments/lightgbm/` (`notebooks/`, `notebook.ipynb`, `kernel-metadata.json`) and created `experiments/neural_network/README.md` for the upcoming neural network prototype, keeping shared core modules (`src/`) and unit tests (`tests/`) at the repository root.
+
+## [V3 Improvements] - 2026-12-22 (`exp/lgbm-v3-improvements`)
+### Added
+- `experiments/lightgbm/v3_p90_baseline.py`: Rescued top 25 `SHAP p90` niche features + 9 categoricals + `n_statements` (`101` features, `0.77326` OOF Amex).
+- `experiments/lightgbm/v3_fe_test.py`: Added lag-1 diffs (`last_minus_prev`) and SHAP-guided cross-domain banking features (`S/B`, `P/S`, `P/D`, `R/D`), reaching `122` lean features (`0.77609` OOF Amex / `0.95776` AUC on 50k sample).
+- Updated `experiments/lightgbm/notebook.ipynb` for Kaggle Version 3: 122 features, full-dataset Optuna tuning (`15` trials on 20% stratified holdout penalizing `0.15 * gap`), final 5-fold CV (`lr=0.025`), and OOF SHAP Top 25 plot.
