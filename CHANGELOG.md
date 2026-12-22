@@ -119,3 +119,10 @@ All notable changes, experimental decisions, metric baselines, and schema update
 | v4 | 122 | **0.79392** | **0.78597** | #2827 (Top 57.98%) |
 
 - Gain from v2 to v4: `+0.00594` Private / `+0.00734` Public, `+694` leaderboard positions. Competition median is `0.79617`, top 1 is `0.80203`.
+
+## [NN Step 0] - 2026-12-22 (`exp/nn-step-0-setup`)
+### Added
+- Installed `torch==2.2.2` (`numpy<2`) in dedicated Python 3.12 environment `.venv-nn` for local tabular MLP prototyping.
+- `src/nn_data.py`: `TabularDataset` and `make_dataloader` for continuous + categorical PyTorch tensors.
+- `src/nn_model.py`: `TabularMLP` (BatchNorm, SiLU, Dropout, entity embeddings) and `set_nn_seed`.
+- `tests/test_nn.py`: unit tests verifying dataset shapes and MLP forward pass.
