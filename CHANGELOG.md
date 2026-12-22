@@ -156,3 +156,8 @@ All notable changes, experimental decisions, metric baselines, and schema update
 - **MLP Pool (b) [965 feat]:** `amex_metric = 0.77427` | `roc_auc = 0.95648` | `gap = 0.02041`
 - **LightGBM v4 [122 feat]:** `amex_metric = 0.77570` | `roc_auc = 0.95802` | `gap = 0.11023`
 - **Decision:** Pool (b) improved MLP by `+0.00307` Amex with minimal gap increase (`0.02041`), landing within `-0.00143` of LightGBM v4 before any Optuna tuning. Selected **Pool (b)** for the NN going forward (also comparing both in Step 5 ensemble if useful).
+
+## [NN Step 4] - 2026-12-22 (`exp/nn-step-4-oof`)
+### Added
+- `src/train.py`: optional `folds` parameter in `train_lgbm_cv` to guarantee identical fold assignments across `.venv` and `.venv-nn`.
+- `experiments/neural_network/04_save_lgbm_v4_oof.py`: generated `outputs/nn/lgbm_v4_oof.npz` strictly aligned on `customer_ID`, `folds`, and `target` with `mlp_b_oof.npz` (`LightGBM v4 OOF: amex_metric = 0.77687, roc_auc = 0.95800`).
