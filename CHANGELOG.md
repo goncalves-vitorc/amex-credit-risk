@@ -185,3 +185,13 @@ All notable changes, experimental decisions, metric baselines, and schema update
 - `src/gru_data.py`: chronological month-over-month delta builder (`build_sequence_dataframe`), left-padded 3D sequence packer (`pack_left_padded_sequences`), and `SequenceDataset`.
 - `src/gru_model.py`: `BiGRUClassifier` (2-layer Bidirectional GRU with categorical embeddings and masked `[h_last, mean_pool, max_pool]` pooling).
 - `tests/test_gru.py`: unit tests verifying left-padding alignment, delta calculation, and BiGRU forward pass.
+
+## [GRU Step 1] - 2026-12-22 (`exp/gru-step-1-preproc`)
+### Added
+- `src/gru_preproc.py`: fold-safe `SequencePreprocessor` fitting strictly on valid (`mask=True`) training steps and zeroing padded positions (`~mask`) after scaling.
+- `tests/test_gru_preproc.py`: anti-leakage and padding-zero verification (`9 passed`).
+- `experiments/gru/01_gru_preproc_diagnostic.py`: 50k sequence diagnostic (`x_num=(50000, 13, 237)`, `x_cat=(50000, 13, 11)`, `615.5 MB` RAM, packed in `3.59s`).
+
+### Decisions (Data-Gated Resolution)
+- **Scaling:** `QuantileTransformer(output_distribution="normal")` (`34.09s` per 40k fold) chosen over `zscore` (`13.11s`) due to extreme raw/delta skewness (`|skew|` median `3.25`, `p90 = 50.62`, `max = 482.36`).
+- **Missing flags:** Keep `add_missing_flags=False` to keep 3D tensor RAM lean (`237` channels vs `362`).
